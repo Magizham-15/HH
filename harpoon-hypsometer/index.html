@@ -34,7 +34,7 @@
     </header>
 
     <main class="canvas-wrap">
-      <canvas id="gameCanvas" width="1120" height="620"></canvas>
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
 
       <div id="startOverlay" class="overlay">
         <div class="panel">
@@ -47,7 +47,7 @@
           <div class="controls-grid">
             <div><kbd>W</kbd> <kbd>S</kbd> / <kbd>↑</kbd> <kbd>↓</kbd> Winch Up / Down</div>
             <div><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> Swing Across Shaft</div>
-            <div><kbd>B</kbd> (Hold) Boil Barometric Tube</div>
+            <div><kbd>B</kbd> or <kbd>Click</kbd> Boil Barometric Tube</div>
             <div><kbd>Space</kbd> Fire Backup Harpoon Tether</div>
           </div>
           <button id="startBtn" class="start-btn" type="button">START SURVEY</button>
@@ -56,8 +56,11 @@
     </main>
 
     <footer class="bottom-bar">
-      <span id="statusText">Press START SURVEY to deploy the hypsometer rig.</span>
-      <span class="hint">Boil at each target altitude band until the meniscus locks!</span>
+      <div class="instructions-area">
+        <span id="statusText">Press START SURVEY to deploy the hypsometer rig.</span>
+        <span class="hint">Controls: W/S Winch · A/D Swing · B or Hold Click Boil · Space Backup Harpoon</span>
+      </div>
+      <button id="retryBtn" class="retry-btn" type="button">RETRY</button>
     </footer>
   </div>
 

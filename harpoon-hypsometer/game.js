@@ -4,21 +4,30 @@
 
   const startOverlay = document.getElementById("startOverlay");
   const startBtn = document.getElementById("startBtn");
+  const retryBtn = document.getElementById("retryBtn");
   const statusText = document.getElementById("statusText");
   const hudShaft = document.getElementById("hud-shaft");
   const hudElev = document.getElementById("hud-elev");
   const hudLocked = document.getElementById("hud-locked");
   const hudCables = document.getElementById("hud-cables");
 
-  const W = canvas.width;
-  const H = canvas.height;
-  const SHAFT_LEFT = 170;
-  const SHAFT_RIGHT = 820;
-  const FAR_WALL_X = 850;
-  const ANCHOR_Y = 38;
+  // Logical 960x540 playfield
+  const W = 960;
+  const H = 540;
+  const SHAFT_LEFT = 150;
+  const SHAFT_RIGHT = 700;
+  const FAR_WALL_X = 725;
+  const ANCHOR_Y = 34;
   const MAX_SHAFTS = 4;
 
   const keys = Object.create(null);
+
+  const pointer = {
+    x: W / 2,
+    y: H / 2,
+    inside: false,
+    down: false,
+  };
 
   const state = {
     mode: "menu", // menu | playing | won | lost
@@ -27,12 +36,12 @@
     time: 0,
     lastTs: 0,
     rig: {
-      x: 360,
-      y: 160,
+      x: 310,
+      y: 140,
       vx: 0,
       vy: 0,
-      anchorX: 360,
-      cableLen: 140,
+      anchorX: 310,
+      cableLen: 115,
       tension: 0, // 0..1
       snapped: false,
       boilTemp: 0, // 0..1
@@ -41,54 +50,63 @@
     },
     targets: [],
     fog: {
-      x: W + 60,
-      speed: 22,
+      x: W + 40,
+      speed: 18,
       obscured: false,
     },
     whales: [
-      { x: 95, y: 210, phase: 0, scale: 1 },
-      { x: 1005, y: 380, phase: 2.1, scale: 0.9 },
+      { x: 75, y: 185, phase: 0, scale: 0.88 },
+      { x: 865, y: 335, phase: 2.1, scale: 0.8 },
     ],
     particles: [],
   };
+
+  function getPointerPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * W;
+    const y = ((e.clientY - rect.top) / rect.height) * H;
+    return {
+      x: Math.max(0, Math.min(W, x)),
+      y: Math.max(0, Math.min(H, y)),
+    };
+  }
 
   function setupShaft(index) {
     state.shaftIndex = index;
     const count = 3;
     const targets = [];
-    const minY = 120;
-    const maxY = H - 90;
+    const minY = 105;
+    const maxY = H - 80;
     const step = (maxY - minY) / (count - 1);
 
     for (let i = 0; i < count; i++) {
-      const jitter = (Math.random() - 0.5) * 38;
+      const jitter = (Math.random() - 0.5) * 30;
       const y = Math.round(minY + i * step + jitter);
       const elevMeters = Math.round((H - y) * 1.8);
       targets.push({
         y,
         elevMeters,
         locked: false,
-        pulse: Math.random() * Math.PI * 2,
       });
     }
 
     state.targets = targets;
-    state.rig.x = 340;
-    state.rig.y = 140;
+    state.rig.x = 310;
+    state.rig.y = 130;
     state.rig.vx = 0;
     state.rig.vy = 0;
-    state.rig.anchorX = 340;
-    state.rig.cableLen = 120;
+    state.rig.anchorX = 310;
+    state.rig.cableLen = 105;
     state.rig.tension = 0.15;
     state.rig.snapped = false;
     state.rig.boilTemp = 0;
     state.rig.lockProgress = 0;
 
-    state.fog.x = W + 40;
-    state.fog.speed = 18 + index * 6;
+    state.fog.x = W + 30;
+    state.fog.speed = 16 + index * 5;
     state.fog.obscured = false;
 
-    statusText.textContent = `Shaft ${index + 1}: Boil barometric tube (B) at each target elevation before fog reaches the far wall!`;
+    statusText.textContent = `Shaft ${index + 1}: Boil barometric tube (B or Click) at each target elevation before fog reaches the far wall!`;
   }
 
   function startGame() {
@@ -100,7 +118,7 @@
     updateHud();
   }
 
-  function fireBackupHarpoon() {
+  function fireBackupHarpoon(targetX) {
     if (state.mode !== "playing") return;
     if (!state.rig.snapped) return;
     if (state.cablesLeft <= 0) {
@@ -110,8 +128,9 @@
 
     state.cablesLeft -= 1;
     state.rig.snapped = false;
-    state.rig.anchorX = Math.max(SHAFT_LEFT + 40, Math.min(SHAFT_RIGHT - 40, state.rig.x));
-    state.rig.cableLen = Math.max(60, state.rig.y - ANCHOR_Y);
+    const anchor = typeof targetX === "number" ? targetX : state.rig.x;
+    state.rig.anchorX = Math.max(SHAFT_LEFT + 30, Math.min(SHAFT_RIGHT - 30, anchor));
+    state.rig.cableLen = Math.max(55, state.rig.y - ANCHOR_Y);
     state.rig.tension = 0.25;
     state.rig.vy *= 0.25;
     statusText.textContent = "Backup harpoon anchored! Stabilize and resume boiling.";
@@ -133,7 +152,7 @@
       x: x + (Math.random() - 0.5) * 10,
       y: y - 14,
       vx: (Math.random() - 0.5) * 18,
-      vy: -28 - Math.random() * 24,
+      vy: -26 - Math.random() * 22,
       life: 1,
     });
   }
@@ -169,32 +188,32 @@
     const down = keys["KeyS"] || keys["ArrowDown"];
     const left = keys["KeyA"] || keys["ArrowLeft"];
     const right = keys["KeyD"] || keys["ArrowRight"];
-    rig.isBoiling = Boolean(keys["KeyB"] || keys["KeyE"]);
+    rig.isBoiling = Boolean(keys["KeyB"] || keys["KeyE"] || pointer.down);
 
     // Winch control
     if (!rig.snapped) {
-      if (up) rig.cableLen = Math.max(55, rig.cableLen - 165 * dt);
-      if (down) rig.cableLen = Math.min(H - 80, rig.cableLen + 165 * dt);
+      if (up) rig.cableLen = Math.max(50, rig.cableLen - 155 * dt);
+      if (down) rig.cableLen = Math.min(H - 70, rig.cableLen + 155 * dt);
     }
 
     // Horizontal thrust
-    const accelX = rig.snapped ? 180 : 340;
+    const accelX = rig.snapped ? 170 : 320;
     if (left) rig.vx -= accelX * dt;
     if (right) rig.vx += accelX * dt;
 
     // Gravity
-    rig.vy += 320 * dt;
+    rig.vy += 300 * dt;
 
     // Integrate
     rig.x += rig.vx * dt;
     rig.y += rig.vy * dt;
 
     // Shaft bounds
-    if (rig.x < SHAFT_LEFT + 20) {
-      rig.x = SHAFT_LEFT + 20;
+    if (rig.x < SHAFT_LEFT + 18) {
+      rig.x = SHAFT_LEFT + 18;
       rig.vx *= -0.35;
-    } else if (rig.x > SHAFT_RIGHT - 20) {
-      rig.x = SHAFT_RIGHT - 20;
+    } else if (rig.x > SHAFT_RIGHT - 18) {
+      rig.x = SHAFT_RIGHT - 18;
       rig.vx *= -0.35;
     }
 
@@ -211,34 +230,28 @@
         rig.x = rig.anchorX + nx * rig.cableLen;
         rig.y = ANCHOR_Y + ny * rig.cableLen;
 
-        // Remove outward radial velocity
         const radialVel = rig.vx * nx + rig.vy * ny;
         if (radialVel > 0) {
           rig.vx -= radialVel * nx;
           rig.vy -= radialVel * ny;
         }
 
-        // Tension spikes from stretch + lateral swing
         const spike = Math.min(1, stretch * 0.035 + Math.abs(dx) * 0.0012);
         rig.tension = Math.min(1, rig.tension * 0.85 + spike * 0.45 + 0.12 * dt);
       } else {
         rig.tension = Math.max(0.1, rig.tension - 0.35 * dt);
       }
 
-      // Snap check
       if (rig.tension >= 0.98) {
         rig.snapped = true;
         rig.tension = 0;
-        statusText.textContent = "WINCH CABLE SNAPPED! Press SPACE to fire a backup harpoon!";
+        statusText.textContent = "WINCH CABLE SNAPPED! Press SPACE or click to fire a backup harpoon!";
       }
-    } else {
-      if (rig.y > H + 30) {
-        endGame(false, "The hypsometer rig plunged below the cloud deck.");
-        return;
-      }
+    } else if (rig.y > H + 30) {
+      endGame(false, "The hypsometer rig plunged below the cloud deck.");
+      return;
     }
 
-    // Damping
     rig.vx *= Math.pow(0.28, dt);
     rig.vy *= Math.pow(0.45, dt);
 
@@ -250,10 +263,10 @@
       rig.boilTemp = Math.max(0, rig.boilTemp - dt * 0.55);
     }
 
-    // Check target elevation lock
+    // Target elevation lock
     let nearTarget = null;
     for (const t of state.targets) {
-      if (!t.locked && Math.abs(rig.y - t.y) < 26) {
+      if (!t.locked && Math.abs(rig.y - t.y) < 24) {
         nearTarget = t;
         break;
       }
@@ -272,13 +285,13 @@
 
     // Drifting fog
     state.fog.x -= state.fog.speed * dt;
-    if (state.fog.x <= FAR_WALL_X + 12) {
+    if (state.fog.x <= FAR_WALL_X + 10) {
       state.fog.obscured = true;
       endGame(false, "Drifting fog obscured the far-side target indicators before survey completion!");
       return;
     }
 
-    // Check shaft completion
+    // Shaft completion
     if (state.targets.every((t) => t.locked)) {
       if (state.shaftIndex + 1 >= MAX_SHAFTS) {
         endGame(true, "All 4 sky-whale cloud dock shafts surveyed! Barometric chart complete.");
@@ -290,8 +303,28 @@
     updateHud();
   }
 
+  function drawCornerBrackets() {
+    const corners = [
+      // Left-side playfield corners
+      { x: 6, y: 6, dx: 1, dy: 1 },
+      { x: 6, y: H - 6, dx: 1, dy: -1 },
+      // Right-side playfield corners
+      { x: W - 6, y: 6, dx: -1, dy: 1 },
+      { x: W - 6, y: H - 6, dx: -1, dy: -1 },
+    ];
+    ctx.strokeStyle = "rgba(94, 234, 212, 0.45)";
+    ctx.lineWidth = 2;
+    for (const c of corners) {
+      ctx.beginPath();
+      ctx.moveTo(c.x, c.y + c.dy * 14);
+      ctx.lineTo(c.x, c.y);
+      ctx.lineTo(c.x + c.dx * 14, c.y);
+      ctx.stroke();
+    }
+  }
+
   function drawSkyWhale(w) {
-    const bob = Math.sin(w.phase) * 8;
+    const bob = Math.sin(w.phase) * 7;
     ctx.save();
     ctx.translate(w.x, w.y + bob);
     ctx.scale(w.scale, w.scale);
@@ -300,22 +333,20 @@
     ctx.strokeStyle = "#3a5a87";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 72, 34, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 64, 30, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Bioluminescent dock lamps
     ctx.fillStyle = "#5eead4";
-    for (let i = -36; i <= 36; i += 24) {
+    for (let i = -32; i <= 32; i += 22) {
       ctx.beginPath();
-      ctx.arc(i, 6, 4, 0, Math.PI * 2);
+      ctx.arc(i, 5, 3.5, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
   }
 
   function render() {
-    // Sky gradient
     const grad = ctx.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, "#0b1628");
     grad.addColorStop(1, "#162947");
@@ -336,7 +367,6 @@
     ctx.lineTo(FAR_WALL_X, H);
     ctx.stroke();
 
-    // Sky-whales moored on docks
     for (const w of state.whales) {
       drawSkyWhale(w);
     }
@@ -351,15 +381,14 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Far-side indicator
       ctx.fillStyle = t.locked ? "#5eead4" : "#e0a94f";
       ctx.beginPath();
-      ctx.arc(FAR_WALL_X + 26, t.y, 9, 0, Math.PI * 2);
+      ctx.arc(FAR_WALL_X + 24, t.y, 8, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = "#e6eef8";
-      ctx.font = "12px Segoe UI, sans-serif";
-      ctx.fillText(`${t.elevMeters} m`, FAR_WALL_X + 44, t.y + 4);
+      ctx.font = "11px Segoe UI, sans-serif";
+      ctx.fillText(`${t.elevMeters} m`, FAR_WALL_X + 40, t.y + 4);
     }
 
     // Winch cable
@@ -374,10 +403,9 @@
       ctx.lineTo(rig.x, rig.y);
       ctx.stroke();
 
-      // Anchor pulley
       ctx.fillStyle = "#e0a94f";
       ctx.beginPath();
-      ctx.arc(rig.anchorX, ANCHOR_Y, 6, 0, Math.PI * 2);
+      ctx.arc(rig.anchorX, ANCHOR_Y, 5.5, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -387,50 +415,58 @@
     ctx.fillStyle = "#c7892b";
     ctx.strokeStyle = "#f3d08a";
     ctx.lineWidth = 2;
-    ctx.fillRect(-14, -14, 28, 28);
-    ctx.strokeRect(-14, -14, 28, 28);
+    ctx.fillRect(-13, -13, 26, 26);
+    ctx.strokeRect(-13, -13, 26, 26);
 
-    // Barometric tube
     ctx.fillStyle = "#0b1320";
-    ctx.fillRect(-4, -10, 8, 20);
-    const boilH = Math.round(18 * rig.boilTemp);
+    ctx.fillRect(-4, -9, 8, 18);
+    const boilH = Math.round(16 * rig.boilTemp);
     ctx.fillStyle = rig.boilTemp > 0.72 ? "#5eead4" : "#f87171";
-    ctx.fillRect(-3, 9 - boilH, 6, boilH);
+    ctx.fillRect(-3, 8 - boilH, 6, boilH);
 
-    // Lock progress ring
     if (rig.lockProgress > 0) {
       ctx.strokeStyle = "#5eead4";
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(0, 0, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * rig.lockProgress);
+      ctx.arc(0, 0, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * rig.lockProgress);
       ctx.stroke();
     }
     ctx.restore();
 
-    // Steam particles
     for (const p of state.particles) {
       ctx.fillStyle = `rgba(226, 240, 255, ${p.life * 0.65})`;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 4 + (1 - p.life) * 5, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 3.5 + (1 - p.life) * 4.5, 0, Math.PI * 2);
       ctx.fill();
     }
 
     // Drifting fog bank
-    const fogGrad = ctx.createLinearGradient(state.fog.x - 60, 0, state.fog.x + 120, 0);
+    const fogGrad = ctx.createLinearGradient(state.fog.x - 50, 0, state.fog.x + 110, 0);
     fogGrad.addColorStop(0, "rgba(180, 205, 235, 0)");
     fogGrad.addColorStop(0.5, "rgba(180, 205, 235, 0.55)");
     fogGrad.addColorStop(1, "rgba(180, 205, 235, 0.92)");
     ctx.fillStyle = fogGrad;
-    ctx.fillRect(state.fog.x - 60, 0, W - (state.fog.x - 60), H);
+    ctx.fillRect(state.fog.x - 50, 0, W - (state.fog.x - 50), H);
 
     // Tension gauge
     ctx.fillStyle = "rgba(9, 15, 26, 0.75)";
-    ctx.fillRect(20, 20, 128, 16);
+    ctx.fillRect(18, 18, 114, 14);
     ctx.fillStyle = rig.tension > 0.78 ? "#f87171" : "#5eead4";
-    ctx.fillRect(22, 22, Math.round(124 * rig.tension), 12);
+    ctx.fillRect(20, 20, Math.round(110 * rig.tension), 10);
     ctx.fillStyle = "#e6eef8";
-    ctx.font = "11px Segoe UI, sans-serif";
-    ctx.fillText("CABLE TENSION", 22, 50);
+    ctx.font = "10px Segoe UI, sans-serif";
+    ctx.fillText("CABLE TENSION", 20, 44);
+
+    // Pointer reticle (mapped to 960x540 logical space)
+    if (pointer.inside) {
+      ctx.strokeStyle = "rgba(94, 234, 212, 0.6)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(pointer.x, pointer.y, 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    drawCornerBrackets();
   }
 
   function loop(ts) {
@@ -442,6 +478,32 @@
     render();
     requestAnimationFrame(loop);
   }
+
+  canvas.addEventListener("pointermove", (e) => {
+    const pos = getPointerPos(e);
+    pointer.x = pos.x;
+    pointer.y = pos.y;
+    pointer.inside = true;
+  });
+
+  canvas.addEventListener("pointerleave", () => {
+    pointer.inside = false;
+    pointer.down = false;
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    const pos = getPointerPos(e);
+    pointer.x = pos.x;
+    pointer.y = pos.y;
+    pointer.down = true;
+    if (state.rig.snapped) {
+      fireBackupHarpoon(pos.x);
+    }
+  });
+
+  window.addEventListener("pointerup", () => {
+    pointer.down = false;
+  });
 
   window.addEventListener("keydown", (e) => {
     keys[e.code] = true;
@@ -456,6 +518,7 @@
   });
 
   startBtn.addEventListener("click", startGame);
+  retryBtn.addEventListener("click", startGame);
 
   updateHud();
   requestAnimationFrame(loop);
