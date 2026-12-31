@@ -676,6 +676,9 @@
     if (e.code === "Space" && !e.repeat) {
       e.preventDefault();
       fireBackupHarpoon();
+    } else if (e.code === "KeyR" && !e.repeat) {
+      e.preventDefault();
+      startGame();
     }
   });
 
