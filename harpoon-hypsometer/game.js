@@ -29,6 +29,8 @@
     down: false,
   };
 
+  const OPENING_TARGET_YS = [125, 290, 445];
+
   const state = {
     mode: "menu", // menu | playing | won | lost
     shaftIndex: 0,
@@ -36,18 +38,43 @@
     firstHintDone: false,
     time: 0,
     lastTs: 0,
+    anchorPulley: {
+      x: 310,
+      y: ANCHOR_Y,
+      shape: "circle",
+      r: 7,
+      state: "idle", // idle | selected | completed
+      reset: { x: 310, y: ANCHOR_Y, state: "idle" },
+    },
     rig: {
       x: 310,
-      y: 140,
+      y: 130,
+      shape: "rect",
+      w: 26,
+      h: 26,
       vx: 0,
       vy: 0,
       anchorX: 310,
-      cableLen: 115,
-      tension: 0, // 0..1
+      cableLen: 105,
+      tension: 0.15,
       snapped: false,
-      boilTemp: 0, // 0..1
+      boilTemp: 0,
       isBoiling: false,
       lockProgress: 0,
+      state: "idle", // idle | selected | completed
+      reset: {
+        x: 310,
+        y: 130,
+        vx: 0,
+        vy: 0,
+        anchorX: 310,
+        cableLen: 105,
+        tension: 0.15,
+        snapped: false,
+        boilTemp: 0,
+        lockProgress: 0,
+        state: "idle",
+      },
     },
     targets: [],
     fog: {
@@ -81,27 +108,34 @@
     const step = (maxY - minY) / (count - 1);
 
     for (let i = 0; i < count; i++) {
-      const jitter = (Math.random() - 0.5) * 30;
-      const y = Math.round(minY + i * step + jitter);
+      // Deterministic opening arrangement on Shaft 0 so reset reproduces it
+      const y =
+        index === 0
+          ? OPENING_TARGET_YS[i]
+          : Math.round(minY + i * step + (Math.random() - 0.5) * 30);
       const elevMeters = Math.round((H - y) * 1.8);
-      targets.push({
+      const resetVal = {
+        x: FAR_WALL_X + 24,
         y,
         elevMeters,
         locked: false,
+        state: "idle",
+      };
+      targets.push({
+        x: resetVal.x,
+        y: resetVal.y,
+        shape: "circle",
+        r: 9,
+        elevMeters: resetVal.elevMeters,
+        locked: resetVal.locked,
+        state: resetVal.state,
+        reset: resetVal,
       });
     }
 
     state.targets = targets;
-    state.rig.x = 310;
-    state.rig.y = 130;
-    state.rig.vx = 0;
-    state.rig.vy = 0;
-    state.rig.anchorX = 310;
-    state.rig.cableLen = 105;
-    state.rig.tension = 0.15;
-    state.rig.snapped = false;
-    state.rig.boilTemp = 0;
-    state.rig.lockProgress = 0;
+    Object.assign(state.anchorPulley, state.anchorPulley.reset);
+    Object.assign(state.rig, state.rig.reset);
 
     state.fog.x = W + 30;
     state.fog.speed = index === 0 ? 0 : 16 + index * 5;
@@ -270,12 +304,34 @@
       rig.boilTemp = Math.max(0, rig.boilTemp - dt * 0.55);
     }
 
+    // Update interactive object states (idle | selected | completed)
+    const pulleyHover = pointer.inside && Math.hypot(pointer.x - state.anchorPulley.x, pointer.y - state.anchorPulley.y) <= 18;
+    state.anchorPulley.x = rig.anchorX;
+    state.anchorPulley.state = state.targets.every((t) => t.locked)
+      ? "completed"
+      : up || down || pulleyHover
+        ? "selected"
+        : "idle";
+
+    const rigHover = pointer.inside && Math.abs(pointer.x - rig.x) <= rig.w && Math.abs(pointer.y - rig.y) <= rig.h;
+    rig.state = state.targets.every((t) => t.locked)
+      ? "completed"
+      : rig.isBoiling || rigHover
+        ? "selected"
+        : "idle";
+
     // Target elevation lock
     let nearTarget = null;
     for (const t of state.targets) {
-      if (!t.locked && Math.abs(rig.y - t.y) < 24) {
+      if (t.locked) {
+        t.state = "completed";
+        continue;
+      }
+      const inBand = Math.abs(rig.y - t.y) < 24;
+      const hovered = pointer.inside && Math.hypot(pointer.x - t.x, pointer.y - t.y) <= 18;
+      t.state = inBand || hovered ? "selected" : "idle";
+      if (inBand && !nearTarget) {
         nearTarget = t;
-        break;
       }
     }
 
@@ -283,6 +339,7 @@
       rig.lockProgress = Math.min(1, rig.lockProgress + dt * 0.95);
       if (rig.lockProgress >= 1) {
         nearTarget.locked = true;
+        nearTarget.state = "completed";
         rig.lockProgress = 0;
         state.firstHintDone = true;
         statusText.textContent = `Locked ${nearTarget.elevMeters} m!`;
@@ -387,9 +444,14 @@
       drawSkyWhale(w);
     }
 
-    // Target elevation bands & far-side indicators
+    // Target elevation bands & far-side indicators (idle | selected | completed)
     for (const t of state.targets) {
-      ctx.strokeStyle = t.locked ? "rgba(94, 234, 212, 0.35)" : "rgba(224, 169, 79, 0.22)";
+      ctx.strokeStyle =
+        t.state === "completed"
+          ? "rgba(94, 234, 212, 0.45)"
+          : t.state === "selected"
+            ? "rgba(255, 255, 255, 0.55)"
+            : "rgba(224, 169, 79, 0.22)";
       ctx.setLineDash([6, 6]);
       ctx.beginPath();
       ctx.moveTo(SHAFT_LEFT, t.y);
@@ -397,9 +459,18 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      ctx.fillStyle = t.locked ? "#5eead4" : "#e0a94f";
+      if (t.state === "selected") {
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.r + 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle =
+        t.state === "completed" ? "#5eead4" : t.state === "selected" ? "#fde047" : "#e0a94f";
       ctx.beginPath();
-      ctx.arc(FAR_WALL_X + 24, t.y, 8, 0, Math.PI * 2);
+      ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = "#e6eef8";
@@ -407,7 +478,7 @@
       ctx.fillText(`${t.elevMeters} m`, FAR_WALL_X + 40, t.y + 4);
     }
 
-    // Winch cable
+    // Winch cable & anchor pulley (idle | selected | completed)
     const rig = state.rig;
     if (!rig.snapped) {
       const tensionColor =
@@ -415,24 +486,34 @@
       ctx.strokeStyle = tensionColor;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(rig.anchorX, ANCHOR_Y);
+      ctx.moveTo(state.anchorPulley.x, state.anchorPulley.y);
       ctx.lineTo(rig.x, rig.y);
       ctx.stroke();
 
-      ctx.fillStyle = "#e0a94f";
+      ctx.fillStyle =
+        state.anchorPulley.state === "completed"
+          ? "#5eead4"
+          : state.anchorPulley.state === "selected"
+            ? "#fde047"
+            : "#e0a94f";
       ctx.beginPath();
-      ctx.arc(rig.anchorX, ANCHOR_Y, 5.5, 0, Math.PI * 2);
+      ctx.arc(state.anchorPulley.x, state.anchorPulley.y, state.anchorPulley.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Hypsometer Rig
+    // Hypsometer Rig (idle | selected | completed)
     ctx.save();
     ctx.translate(rig.x, rig.y);
-    ctx.fillStyle = "#c7892b";
-    ctx.strokeStyle = "#f3d08a";
-    ctx.lineWidth = 2;
-    ctx.fillRect(-13, -13, 26, 26);
-    ctx.strokeRect(-13, -13, 26, 26);
+    ctx.fillStyle = rig.state === "completed" ? "#2dd4bf" : "#c7892b";
+    ctx.strokeStyle =
+      rig.state === "completed"
+        ? "#99f6e4"
+        : rig.state === "selected"
+          ? "#ffffff"
+          : "#f3d08a";
+    ctx.lineWidth = rig.state === "selected" ? 2.8 : 2;
+    ctx.fillRect(-rig.w / 2, -rig.h / 2, rig.w, rig.h);
+    ctx.strokeRect(-rig.w / 2, -rig.h / 2, rig.w, rig.h);
 
     ctx.fillStyle = "#0b1320";
     ctx.fillRect(-4, -9, 8, 18);
