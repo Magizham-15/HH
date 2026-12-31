@@ -368,7 +368,25 @@
         nearTarget.state = "completed";
         rig.lockProgress = 0;
         state.firstHintDone = true;
-        statusText.textContent = `Locked ${nearTarget.elevMeters} m!`;
+
+        // Convert marked scale into relative height and compare adjacent steps
+        const baseElev = state.targets[state.targets.length - 1].elevMeters;
+        const relHeight = nearTarget.elevMeters - baseElev;
+        const lockedTargets = state.targets.filter((t) => t.locked);
+        let stepInfo = `Locked ${nearTarget.elevMeters} m (+${relHeight} m rel)`;
+        if (lockedTargets.length >= 2) {
+          const idx = state.targets.indexOf(nearTarget);
+          const adj = state.targets[idx - 1]?.locked
+            ? state.targets[idx - 1]
+            : state.targets[idx + 1]?.locked
+              ? state.targets[idx + 1]
+              : null;
+          if (adj) {
+            const delta = Math.abs(nearTarget.elevMeters - adj.elevMeters);
+            stepInfo += ` · Δ ${delta} m vs adjacent step`;
+          }
+        }
+        statusText.textContent = stepInfo;
       }
     } else {
       rig.lockProgress = Math.max(0, rig.lockProgress - dt * 1.4);
