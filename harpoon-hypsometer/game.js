@@ -33,6 +33,7 @@
     mode: "menu", // menu | playing | won | lost
     shaftIndex: 0,
     cablesLeft: 3,
+    firstHintDone: false,
     time: 0,
     lastTs: 0,
     rig: {
@@ -103,15 +104,20 @@
     state.rig.lockProgress = 0;
 
     state.fog.x = W + 30;
-    state.fog.speed = 16 + index * 5;
+    state.fog.speed = index === 0 ? 0 : 16 + index * 5;
     state.fog.obscured = false;
 
-    statusText.textContent = `Shaft ${index + 1}: Boil barometric tube (B or Click) at each target elevation before fog reaches the far wall!`;
+    if (index === 0) {
+      statusText.textContent = "Starter Stage (Calm Docks): Winch to a target band and hold B or Click to boil. Hazards inactive.";
+    } else {
+      statusText.textContent = `Shaft ${index + 1}: Boil barometric tube (B or Click) before drifting fog obscures the far wall!`;
+    }
   }
 
   function startGame() {
     state.mode = "playing";
     state.cablesLeft = 3;
+    state.firstHintDone = false;
     state.particles = [];
     setupShaft(0);
     startOverlay.classList.add("hidden");
@@ -242,7 +248,8 @@
         rig.tension = Math.max(0.1, rig.tension - 0.35 * dt);
       }
 
-      if (rig.tension >= 0.98) {
+      // Guided starter stage (shaftIndex === 0) keeps cable-snap hazard inactive
+      if (state.shaftIndex > 0 && rig.tension >= 0.98) {
         rig.snapped = true;
         rig.tension = 0;
         statusText.textContent = "WINCH CABLE SNAPPED! Press SPACE or click to fire a backup harpoon!";
@@ -277,6 +284,7 @@
       if (rig.lockProgress >= 1) {
         nearTarget.locked = true;
         rig.lockProgress = 0;
+        state.firstHintDone = true;
         statusText.textContent = `Locked ${nearTarget.elevMeters} m!`;
       }
     } else {
@@ -347,18 +355,26 @@
   }
 
   function render() {
+    // Low-contrast background sky & distant cloud strata
     const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, "#0b1628");
-    grad.addColorStop(1, "#162947");
+    grad.addColorStop(0, "#08101c");
+    grad.addColorStop(1, "#0f1c30");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
-    // Cloud dock walls
-    ctx.fillStyle = "#101b2e";
+    // Distant muted cloud bands (background)
+    ctx.fillStyle = "rgba(30, 50, 80, 0.28)";
+    ctx.beginPath();
+    ctx.ellipse(260, 120, 160, 26, 0, 0, Math.PI * 2);
+    ctx.ellipse(540, 390, 210, 32, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cloud dock walls (low-contrast structural background)
+    ctx.fillStyle = "#0c1524";
     ctx.fillRect(0, 0, SHAFT_LEFT, H);
     ctx.fillRect(FAR_WALL_X, 0, W - FAR_WALL_X, H);
 
-    ctx.strokeStyle = "#2b4263";
+    ctx.strokeStyle = "#1f324d";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(SHAFT_LEFT, 0);
@@ -464,6 +480,21 @@
       ctx.beginPath();
       ctx.arc(pointer.x, pointer.y, 8, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    // Guided first-interaction hint (removed after first target lock)
+    if (state.mode === "playing" && state.shaftIndex === 0 && !state.firstHintDone && state.targets.length > 0) {
+      const firstT = state.targets[0];
+      const hintX = Math.min(FAR_WALL_X - 245, Math.max(SHAFT_LEFT + 20, rig.x + 26));
+      const hintY = Math.max(70, Math.min(H - 40, firstT.y - 18));
+      ctx.fillStyle = "rgba(11, 19, 32, 0.88)";
+      ctx.strokeStyle = "#5eead4";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(hintX, hintY - 18, 228, 28);
+      ctx.strokeRect(hintX, hintY - 18, 228, 28);
+      ctx.fillStyle = "#e6eef8";
+      ctx.font = "11px Segoe UI, sans-serif";
+      ctx.fillText("Winch (W/S) to band, hold B/Click to boil", hintX + 8, hintY);
     }
 
     drawCornerBrackets();
