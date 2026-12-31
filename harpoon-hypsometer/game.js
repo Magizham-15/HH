@@ -141,6 +141,11 @@
       speed: 18,
       obscured: false,
     },
+    surge: {
+      phase: "idle", // idle | warning | active | recovery
+      timer: 2.0,
+      dir: 1,
+    },
     whales: [
       { x: 75, y: 185, phase: 0, scale: 0.88 },
       { x: 865, y: 335, phase: 2.1, scale: 0.8 },
@@ -196,6 +201,10 @@
     state.fog.x = W + 30;
     state.fog.speed = cfg.fogSpeed;
     state.fog.obscured = false;
+
+    state.surge.phase = "idle";
+    state.surge.timer = 2.0;
+    state.surge.dir = 1;
 
     if (index === 0) {
       statusText.textContent = "Starter Stage (Calm Docks): Winch to a target band and hold B or Click to boil. Hazards inactive.";
@@ -309,7 +318,28 @@
       if (down) rig.cableLen = Math.min(H - 70, rig.cableLen + 155 * dt);
     }
 
-    // Horizontal thrust
+    // Horizontal thrust + Level 2+ Crosswind Surge obstacle (warning -> active -> recovery)
+    const cfg = LEVEL_CONFIGS[state.shaftIndex] || LEVEL_CONFIGS[0];
+    if (cfg.splitLanes) {
+      state.surge.timer -= dt;
+      if (state.surge.timer <= 0) {
+        if (state.surge.phase === "idle" || state.surge.phase === "recovery") {
+          state.surge.phase = "warning";
+          state.surge.timer = 1.5;
+          state.surge.dir = state.surge.dir * -1;
+        } else if (state.surge.phase === "warning") {
+          state.surge.phase = "active";
+          state.surge.timer = 2.0;
+        } else if (state.surge.phase === "active") {
+          state.surge.phase = "recovery";
+          state.surge.timer = 2.5;
+        }
+      }
+      if (state.surge.phase === "active") {
+        rig.vx += state.surge.dir * 240 * dt;
+      }
+    }
+
     const accelX = rig.snapped ? 170 : 320;
     if (left) rig.vx -= accelX * dt;
     if (right) rig.vx += accelX * dt;
@@ -394,7 +424,6 @@
         : "idle";
 
     // Target elevation lock (sprite bounds contact + exact state checks + Level 2+ lane constraint)
-    const cfg = LEVEL_CONFIGS[state.shaftIndex] || LEVEL_CONFIGS[0];
     const splitX = (SHAFT_LEFT + SHAFT_RIGHT) / 2;
     let nearTarget = null;
     const contactHalfSpan = rig.h / 2 + 9; // rig half-height + target radius
@@ -694,6 +723,20 @@
       ctx.fillStyle = "#e6eef8";
       ctx.font = "11px Segoe UI, sans-serif";
       ctx.fillText("Winch (W/S) to band, hold B/Click to boil", hintX + 8, hintY);
+    }
+
+    // Crosswind Surge visual (warning | active | recovery)
+    if (cfg.splitLanes && (state.surge.phase === "warning" || state.surge.phase === "active")) {
+      const isAct = state.surge.phase === "active";
+      ctx.fillStyle = isAct ? "rgba(248, 113, 113, 0.16)" : "rgba(251, 191, 36, 0.14)";
+      ctx.fillRect(SHAFT_LEFT, 0, SHAFT_RIGHT - SHAFT_LEFT, H);
+      ctx.fillStyle = isAct ? "#f87171" : "#fbbf24";
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      const arrow = state.surge.dir > 0 ? ">>>" : "<<<";
+      const label = isAct
+        ? `CROSSWIND SURGE ACTIVE ${arrow}`
+        : `SURGE WARNING ${arrow} (${state.surge.timer.toFixed(1)}s)`;
+      ctx.fillText(label, SHAFT_LEFT + 18, 28);
     }
 
     drawCornerBrackets();
