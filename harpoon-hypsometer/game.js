@@ -10,6 +10,7 @@
   const hudElev = document.getElementById("hud-elev");
   const hudLocked = document.getElementById("hud-locked");
   const hudCables = document.getElementById("hud-cables");
+  const hudTime = document.getElementById("hud-time");
 
   // Logical 960x540 playfield
   const W = 960;
@@ -61,6 +62,7 @@
     shaftIndex: 0,
     cablesLeft: 3,
     firstHintDone: false,
+    elapsed: 0,
     time: 0,
     lastTs: 0,
     anchorPulley: {
@@ -177,6 +179,7 @@
     state.mode = "playing";
     state.cablesLeft = 3;
     state.firstHintDone = false;
+    state.elapsed = 0;
     state.particles = [];
     setupShaft(0);
     startOverlay.classList.add("hidden");
@@ -229,6 +232,7 @@
     const lockedCount = state.targets.filter((t) => t.locked).length;
     hudLocked.textContent = `${lockedCount} / ${state.targets.length}`;
     hudCables.textContent = `${state.cablesLeft}`;
+    hudTime.textContent = `${state.elapsed.toFixed(1)}s`;
   }
 
   function update(dt) {
@@ -248,6 +252,7 @@
 
     if (state.mode !== "playing") return;
 
+    state.elapsed += dt;
     const rig = state.rig;
     syncActions();
     const up = actions.winchUp;
