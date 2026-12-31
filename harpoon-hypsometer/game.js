@@ -70,21 +70,33 @@
       name: "Level 2 — Split-Lane Dual-Target",
       splitLanes: true,
       enforceLaneAlignment: true,
-      fogSpeed: 26,
+      fogSpeed: 22,
+      surgeWarnSec: 1.5,
+      surgeActiveSec: 1.8,
+      surgeRecoverySec: 2.8,
+      surgeForce: 210,
       targetYs: [115, 235, 345, 455],
     },
     {
       name: "Level 3 — High-Wind Surge",
       splitLanes: true,
       enforceLaneAlignment: true,
-      fogSpeed: 30,
+      fogSpeed: 28,
+      surgeWarnSec: 1.3,
+      surgeActiveSec: 2.0,
+      surgeRecoverySec: 2.4,
+      surgeForce: 250,
       targetYs: [110, 225, 340, 455],
     },
     {
       name: "Level 4 — Abyssal Fog Front",
       splitLanes: true,
       enforceLaneAlignment: true,
-      fogSpeed: 35,
+      fogSpeed: 33,
+      surgeWarnSec: 1.2,
+      surgeActiveSec: 2.2,
+      surgeRecoverySec: 2.0,
+      surgeForce: 280,
       targetYs: [105, 220, 340, 460],
     },
   ];
@@ -325,18 +337,18 @@
       if (state.surge.timer <= 0) {
         if (state.surge.phase === "idle" || state.surge.phase === "recovery") {
           state.surge.phase = "warning";
-          state.surge.timer = 1.5;
+          state.surge.timer = cfg.surgeWarnSec;
           state.surge.dir = state.surge.dir * -1;
         } else if (state.surge.phase === "warning") {
           state.surge.phase = "active";
-          state.surge.timer = 2.0;
+          state.surge.timer = cfg.surgeActiveSec;
         } else if (state.surge.phase === "active") {
           state.surge.phase = "recovery";
-          state.surge.timer = 2.5;
+          state.surge.timer = cfg.surgeRecoverySec;
         }
       }
       if (state.surge.phase === "active") {
-        rig.vx += state.surge.dir * 240 * dt;
+        rig.vx += state.surge.dir * cfg.surgeForce * dt;
       }
     }
 
