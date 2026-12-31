@@ -5,6 +5,7 @@
   const startOverlay = document.getElementById("startOverlay");
   const startBtn = document.getElementById("startBtn");
   const nextBtn = document.getElementById("nextBtn");
+  const muteBtn = document.getElementById("muteBtn");
   const retryBtn = document.getElementById("retryBtn");
   const statusText = document.getElementById("statusText");
   const hudShaft = document.getElementById("hud-shaft");
@@ -24,6 +25,57 @@
   const prefersReducedMotion =
     typeof window.matchMedia === "function" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  let audioCtx = null;
+  let isMuted = false;
+
+  function ensureAudio() {
+    if (isMuted) return null;
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+    return audioCtx;
+  }
+
+  function playTone(freqStart, freqEnd, duration, type, gainPeak) {
+    const ctxAudio = ensureAudio();
+    if (!ctxAudio || isMuted) return;
+    const now = ctxAudio.currentTime;
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freqStart, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctxAudio.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  function playValidCue() {
+    playTone(520, 780, 0.12, "triangle", 0.12);
+  }
+
+  function playWarningCue() {
+    playTone(220, 165, 0.18, "sawtooth", 0.09);
+  }
+
+  function playCompletionCue() {
+    playTone(523.25, 659.25, 0.14, "triangle", 0.12);
+    setTimeout(() => playTone(659.25, 783.99, 0.22, "triangle", 0.12), 110);
+  }
+
+  function toggleMute() {
+    isMuted = !isMuted;
+    muteBtn.textContent = isMuted ? "SOUND: OFF" : "SOUND: ON";
+  }
 
   const keys = Object.create(null);
 
@@ -274,6 +326,8 @@
   function endGame(won, message) {
     if (state.mode !== "playing") return;
     state.mode = won ? "won" : "lost";
+    if (won) playCompletionCue();
+    else playWarningCue();
     statusText.textContent = message;
     const h2 = startOverlay.querySelector("h2");
     const lead = startOverlay.querySelector(".lead");
@@ -346,6 +400,7 @@
           state.surge.phase = "warning";
           state.surge.timer = cfg.surgeWarnSec;
           state.surge.dir = state.surge.dir * -1;
+          playWarningCue();
         } else if (state.surge.phase === "warning") {
           state.surge.phase = "active";
           state.surge.timer = cfg.surgeActiveSec;
@@ -408,6 +463,7 @@
       if (state.shaftIndex > 0 && rig.tension >= 0.98) {
         rig.snapped = true;
         rig.tension = 0;
+        playWarningCue();
         statusText.textContent = "WINCH CABLE SNAPPED! Press SPACE or click to fire a backup harpoon!";
       }
     } else if (rig.y > H + 30) {
@@ -470,6 +526,7 @@
         nearTarget.state = "completed";
         rig.lockProgress = 0;
         state.firstHintDone = true;
+        playValidCue();
 
         // Convert marked scale into relative height and compare adjacent steps
         const baseElev = state.targets[state.targets.length - 1].elevMeters;
@@ -514,6 +571,7 @@
     if (allTargetsCompleted && !state.fog.obscured && !rig.snapped) {
       if (state.shaftIndex === 0) {
         state.mode = "tutorial_won";
+        playCompletionCue();
         const h2 = startOverlay.querySelector("h2");
         const lead = startOverlay.querySelector(".lead");
         h2.textContent = "TUTORIAL COMPLETE";
@@ -829,6 +887,9 @@
     } else if (e.code === "KeyR" && !e.repeat) {
       e.preventDefault();
       startGame();
+    } else if (e.code === "KeyM" && !e.repeat) {
+      e.preventDefault();
+      toggleMute();
     }
   });
 
@@ -841,6 +902,7 @@
 
   startBtn.addEventListener("click", startGame);
   nextBtn.addEventListener("click", startNextLevel);
+  muteBtn.addEventListener("click", toggleMute);
   retryBtn.addEventListener("click", startGame);
 
   updateHud();
