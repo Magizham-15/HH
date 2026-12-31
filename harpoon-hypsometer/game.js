@@ -22,12 +22,37 @@
 
   const keys = Object.create(null);
 
+  const actions = {
+    winchUp: false,
+    winchDown: false,
+    swingLeft: false,
+    swingRight: false,
+    boil: false,
+  };
+
   const pointer = {
     x: W / 2,
     y: H / 2,
     inside: false,
     down: false,
   };
+
+  function syncActions() {
+    actions.winchUp = Boolean(keys["KeyW"] || keys["ArrowUp"]);
+    actions.winchDown = Boolean(keys["KeyS"] || keys["ArrowDown"]);
+    actions.swingLeft = Boolean(keys["KeyA"] || keys["ArrowLeft"]);
+    actions.swingRight = Boolean(keys["KeyD"] || keys["ArrowRight"]);
+    actions.boil = Boolean(keys["KeyB"] || keys["KeyE"] || pointer.down);
+  }
+
+  function clearHeldInputs() {
+    for (const k of Object.keys(keys)) {
+      keys[k] = false;
+    }
+    pointer.down = false;
+    pointer.inside = false;
+    syncActions();
+  }
 
   const OPENING_TARGET_YS = [125, 290, 445];
 
@@ -224,11 +249,12 @@
     if (state.mode !== "playing") return;
 
     const rig = state.rig;
-    const up = keys["KeyW"] || keys["ArrowUp"];
-    const down = keys["KeyS"] || keys["ArrowDown"];
-    const left = keys["KeyA"] || keys["ArrowLeft"];
-    const right = keys["KeyD"] || keys["ArrowRight"];
-    rig.isBoiling = Boolean(keys["KeyB"] || keys["KeyE"] || pointer.down);
+    syncActions();
+    const up = actions.winchUp;
+    const down = actions.winchDown;
+    const left = actions.swingLeft;
+    const right = actions.swingRight;
+    rig.isBoiling = actions.boil;
 
     // Winch control
     if (!rig.snapped) {
@@ -601,6 +627,7 @@
   canvas.addEventListener("pointerleave", () => {
     pointer.inside = false;
     pointer.down = false;
+    syncActions();
   });
 
   canvas.addEventListener("pointerdown", (e) => {
@@ -608,6 +635,7 @@
     pointer.x = pos.x;
     pointer.y = pos.y;
     pointer.down = true;
+    syncActions();
     if (state.rig.snapped) {
       fireBackupHarpoon(pos.x);
     }
@@ -615,11 +643,13 @@
 
   window.addEventListener("pointerup", () => {
     pointer.down = false;
+    syncActions();
   });
 
   window.addEventListener("keydown", (e) => {
     keys[e.code] = true;
-    if (e.code === "Space") {
+    syncActions();
+    if (e.code === "Space" && !e.repeat) {
       e.preventDefault();
       fireBackupHarpoon();
     }
@@ -627,7 +657,10 @@
 
   window.addEventListener("keyup", (e) => {
     keys[e.code] = false;
+    syncActions();
   });
+
+  window.addEventListener("blur", clearHeldInputs);
 
   startBtn.addEventListener("click", startGame);
   retryBtn.addEventListener("click", startGame);
