@@ -4,6 +4,7 @@
 
   const startOverlay = document.getElementById("startOverlay");
   const startBtn = document.getElementById("startBtn");
+  const nextBtn = document.getElementById("nextBtn");
   const retryBtn = document.getElementById("retryBtn");
   const statusText = document.getElementById("statusText");
   const hudShaft = document.getElementById("hud-shaft");
@@ -56,6 +57,33 @@
   }
 
   const OPENING_TARGET_YS = [125, 290, 445];
+
+  const LEVEL_CONFIGS = [
+    {
+      name: "Level 1 — Calm Starter Docks",
+      splitLanes: false,
+      fogSpeed: 0,
+      targetYs: OPENING_TARGET_YS,
+    },
+    {
+      name: "Level 2 — Split-Lane Dual-Target",
+      splitLanes: true,
+      fogSpeed: 26,
+      targetYs: [115, 235, 345, 455],
+    },
+    {
+      name: "Level 3 — High-Wind Surge",
+      splitLanes: true,
+      fogSpeed: 30,
+      targetYs: [110, 225, 340, 455],
+    },
+    {
+      name: "Level 4 — Abyssal Fog Front",
+      splitLanes: true,
+      fogSpeed: 35,
+      targetYs: [105, 220, 340, 460],
+    },
+  ];
 
   const state = {
     mode: "menu", // menu | playing | won | lost
@@ -128,23 +156,18 @@
 
   function setupShaft(index) {
     state.shaftIndex = index;
-    const count = 3;
+    const cfg = LEVEL_CONFIGS[index] || LEVEL_CONFIGS[0];
     const targets = [];
-    const minY = 105;
-    const maxY = H - 80;
-    const step = (maxY - minY) / (count - 1);
 
-    for (let i = 0; i < count; i++) {
-      // Deterministic opening arrangement on Shaft 0 so reset reproduces it
-      const y =
-        index === 0
-          ? OPENING_TARGET_YS[i]
-          : Math.round(minY + i * step + (Math.random() - 0.5) * 30);
+    for (let i = 0; i < cfg.targetYs.length; i++) {
+      const y = cfg.targetYs[i];
       const elevMeters = Math.round((H - y) * 1.8);
+      const lane = cfg.splitLanes ? (i % 2 === 0 ? "left" : "right") : "full";
       const resetVal = {
         x: FAR_WALL_X + 24,
         y,
         elevMeters,
+        lane,
         locked: false,
         state: "idle",
       };
@@ -154,6 +177,7 @@
         shape: "circle",
         r: 9,
         elevMeters: resetVal.elevMeters,
+        lane: resetVal.lane,
         locked: resetVal.locked,
         state: resetVal.state,
         reset: resetVal,
@@ -161,17 +185,18 @@
     }
 
     state.targets = targets;
+    state.particles = [];
     Object.assign(state.anchorPulley, state.anchorPulley.reset);
     Object.assign(state.rig, state.rig.reset);
 
     state.fog.x = W + 30;
-    state.fog.speed = index === 0 ? 0 : 16 + index * 5;
+    state.fog.speed = cfg.fogSpeed;
     state.fog.obscured = false;
 
     if (index === 0) {
       statusText.textContent = "Starter Stage (Calm Docks): Winch to a target band and hold B or Click to boil. Hazards inactive.";
     } else {
-      statusText.textContent = `Shaft ${index + 1}: Boil barometric tube (B or Click) before drifting fog obscures the far wall!`;
+      statusText.textContent = `${cfg.name}: Measure dual-lane targets before drifting fog obscures the far wall!`;
     }
   }
 
@@ -181,7 +206,20 @@
     state.firstHintDone = false;
     state.elapsed = 0;
     state.particles = [];
+    nextBtn.classList.add("hidden");
+    startBtn.classList.remove("hidden");
     setupShaft(0);
+    startOverlay.classList.add("hidden");
+    updateHud();
+  }
+
+  function startNextLevel() {
+    state.mode = "playing";
+    state.particles = [];
+    clearHeldInputs();
+    nextBtn.classList.add("hidden");
+    startBtn.classList.remove("hidden");
+    setupShaft(state.shaftIndex + 1);
     startOverlay.classList.add("hidden");
     updateHud();
   }
@@ -408,7 +446,17 @@
 
     // Shaft completion
     if (state.targets.every((t) => t.locked)) {
-      if (state.shaftIndex + 1 >= MAX_SHAFTS) {
+      if (state.shaftIndex === 0) {
+        state.mode = "tutorial_won";
+        const h2 = startOverlay.querySelector("h2");
+        const lead = startOverlay.querySelector(".lead");
+        h2.textContent = "TUTORIAL COMPLETE";
+        lead.textContent = "Calm dock survey complete! Ready for Level 2: Split-Lane Dual-Target Challenge with drifting fog and active cable tension.";
+        startBtn.classList.add("hidden");
+        nextBtn.classList.remove("hidden");
+        startOverlay.classList.remove("hidden");
+        statusText.textContent = "Tutorial complete! Click NEXT: LEVEL 2 to continue.";
+      } else if (state.shaftIndex + 1 >= MAX_SHAFTS) {
         endGame(true, "All 4 sky-whale cloud dock shafts surveyed! Barometric chart complete.");
       } else {
         setupShaft(state.shaftIndex + 1);
@@ -489,6 +537,16 @@
     ctx.moveTo(FAR_WALL_X, 0);
     ctx.lineTo(FAR_WALL_X, H);
     ctx.stroke();
+
+    // Split-lane central spar on Level 2+
+    const cfg = LEVEL_CONFIGS[state.shaftIndex] || LEVEL_CONFIGS[0];
+    if (cfg.splitLanes) {
+      const splitX = (SHAFT_LEFT + SHAFT_RIGHT) / 2;
+      ctx.fillStyle = "rgba(26, 45, 74, 0.55)";
+      ctx.fillRect(splitX - 5, 70, 10, H - 140);
+      ctx.strokeStyle = "#2b4263";
+      ctx.strokeRect(splitX - 5, 70, 10, H - 140);
+    }
 
     for (const w of state.whales) {
       drawSkyWhale(w);
@@ -690,6 +748,7 @@
   window.addEventListener("blur", clearHeldInputs);
 
   startBtn.addEventListener("click", startGame);
+  nextBtn.addEventListener("click", startNextLevel);
   retryBtn.addEventListener("click", startGame);
 
   updateHud();
