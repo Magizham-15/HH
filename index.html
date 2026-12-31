@@ -2,11 +2,76 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="refresh" content="0; url=./harpoon-hypsometer/" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Harpoon Hypsometer</title>
+  <title>Harpoon Hypsometer — Sky-Whale Cloud Docks</title>
+  <link rel="stylesheet" href="harpoon-hypsometer/style.css" />
 </head>
 <body>
-  <p>Redirecting to <a href="./harpoon-hypsometer/">Harpoon Hypsometer</a>...</p>
+  <div class="game-shell">
+    <header class="top-bar">
+      <div class="title-group">
+        <h1>HARPOON HYPSOMETER</h1>
+        <span class="subtitle">Sky-Whale Cloud Docks · Barometric Elevation Survey</span>
+      </div>
+      <div class="hud-stats">
+        <div class="stat">
+          <span class="label">SHAFT</span>
+          <span class="value" id="hud-shaft">1 / 4</span>
+        </div>
+        <div class="stat">
+          <span class="label">ELEVATION</span>
+          <span class="value" id="hud-elev">0 m</span>
+        </div>
+        <div class="stat">
+          <span class="label">LOCKED</span>
+          <span class="value" id="hud-locked">0 / 3</span>
+        </div>
+        <div class="stat">
+          <span class="label">CABLES</span>
+          <span class="value" id="hud-cables">3</span>
+        </div>
+        <div class="stat">
+          <span class="label">TIME</span>
+          <span class="value" id="hud-time">0.0s</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="canvas-wrap">
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+      <div id="startOverlay" class="overlay">
+        <div class="panel">
+          <h2>SKY-WHALE CLOUD DOCKS</h2>
+          <p class="lead">
+            Navigate the vertical shafts between moored sky-whales. Boil your barometric tube to
+            calibrate elevation steps before drifting fog obscures the far-side target indicators—and
+            watch your winch cable tension!
+          </p>
+          <div class="controls-grid">
+            <div><kbd>W</kbd> <kbd>S</kbd> / <kbd>↑</kbd> <kbd>↓</kbd> Winch Up / Down</div>
+            <div><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> Swing Across Shaft</div>
+            <div><kbd>B</kbd> or <kbd>Click</kbd> Boil Barometric Tube</div>
+            <div><kbd>Space</kbd> Fire Backup Harpoon Tether</div>
+          </div>
+          <div class="overlay-actions">
+            <button id="startBtn" class="start-btn" type="button">START SURVEY</button>
+            <button id="nextBtn" class="start-btn hidden" type="button">NEXT: LEVEL 2</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="bottom-bar">
+      <div class="instructions-area">
+        <span id="statusText">Press START SURVEY to deploy the hypsometer rig.</span>
+        <span class="hint">Controls: W/S Winch · A/D Swing · B or Hold Click Boil · Space Backup Harpoon</span>
+      </div>
+      <button id="muteBtn" class="retry-btn" type="button">SOUND: ON</button>
+      <button id="retryBtn" class="retry-btn" type="button">RETRY</button>
+    </footer>
+  </div>
+
+  <script src="harpoon-hypsometer/game.js"></script>
 </body>
 </html>
