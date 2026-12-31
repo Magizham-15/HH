@@ -21,6 +21,9 @@
   const FAR_WALL_X = 725;
   const ANCHOR_Y = 34;
   const MAX_SHAFTS = 4;
+  const prefersReducedMotion =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const keys = Object.create(null);
 
@@ -106,6 +109,7 @@
     shaftIndex: 0,
     cablesLeft: 3,
     firstHintDone: false,
+    invalidCueTimer: 0,
     elapsed: 0,
     time: 0,
     lastTs: 0,
@@ -488,6 +492,13 @@
       }
     } else {
       rig.lockProgress = Math.max(0, rig.lockProgress - dt * 1.4);
+      if (rig.isBoiling && !nearTarget && rig.boilTemp > 0.5) {
+        state.invalidCueTimer = 0.25;
+      }
+    }
+
+    if (state.invalidCueTimer > 0) {
+      state.invalidCueTimer = Math.max(0, state.invalidCueTimer - dt);
     }
 
     // Drifting fog
@@ -542,7 +553,7 @@
   }
 
   function drawSkyWhale(w) {
-    const bob = Math.sin(w.phase) * 7;
+    const bob = prefersReducedMotion ? 0 : Math.sin(w.phase) * 7;
     ctx.save();
     ctx.translate(w.x, w.y + bob);
     ctx.scale(w.scale, w.scale);
@@ -636,6 +647,14 @@
       ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
       ctx.fill();
 
+      if (t.state === "completed") {
+        ctx.strokeStyle = "#99f6e4";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.r + 3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
       ctx.fillStyle = "#e6eef8";
       ctx.font = "11px Segoe UI, sans-serif";
       ctx.fillText(`${t.elevMeters} m`, FAR_WALL_X + 40, t.y + 4);
@@ -664,17 +683,21 @@
       ctx.fill();
     }
 
-    // Hypsometer Rig (idle | selected | completed)
+    // Hypsometer Rig (idle | selected | completed) + boil shimmer & invalid-action cue
+    const boilJitterX =
+      !prefersReducedMotion && rig.isBoiling && !rig.snapped ? (Math.random() - 0.5) * 1.8 : 0;
     ctx.save();
-    ctx.translate(rig.x, rig.y);
+    ctx.translate(rig.x + boilJitterX, rig.y);
     ctx.fillStyle = rig.state === "completed" ? "#2dd4bf" : "#c7892b";
     ctx.strokeStyle =
-      rig.state === "completed"
-        ? "#99f6e4"
-        : rig.state === "selected"
-          ? "#ffffff"
-          : "#f3d08a";
-    ctx.lineWidth = rig.state === "selected" ? 2.8 : 2;
+      state.invalidCueTimer > 0
+        ? "#f87171"
+        : rig.state === "completed"
+          ? "#99f6e4"
+          : rig.state === "selected"
+            ? "#ffffff"
+            : "#f3d08a";
+    ctx.lineWidth = state.invalidCueTimer > 0 || rig.state === "selected" ? 2.8 : 2;
     ctx.fillRect(-rig.w / 2, -rig.h / 2, rig.w, rig.h);
     ctx.strokeRect(-rig.w / 2, -rig.h / 2, rig.w, rig.h);
 
