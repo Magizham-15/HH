@@ -294,6 +294,17 @@
     updateHud();
   }
 
+  function retryCurrentStage() {
+    state.mode = "playing";
+    state.cablesLeft = 3;
+    state.particles = [];
+    clearHeldInputs();
+    nextBtn.classList.add("hidden");
+    startBtn.classList.remove("hidden");
+    setupShaft(state.shaftIndex);
+    startOverlay.classList.add("hidden");
+    updateHud();
+  }
   function startNextLevel() {
     state.mode = "playing";
     state.particles = [];
@@ -335,7 +346,7 @@
     lead.textContent = message;
     nextBtn.classList.add("hidden");
     startBtn.classList.remove("hidden");
-    startBtn.textContent = "RESTART SURVEY";
+    startBtn.textContent = "PLAY AGAIN";
     startOverlay.classList.remove("hidden");
   }
 
@@ -886,7 +897,7 @@
       fireBackupHarpoon();
     } else if (e.code === "KeyR" && !e.repeat) {
       e.preventDefault();
-      startGame();
+      retryCurrentStage();
     } else if (e.code === "KeyM" && !e.repeat) {
       e.preventDefault();
       toggleMute();
@@ -903,7 +914,7 @@
   startBtn.addEventListener("click", startGame);
   nextBtn.addEventListener("click", startNextLevel);
   muteBtn.addEventListener("click", toggleMute);
-  retryBtn.addEventListener("click", startGame);
+  retryBtn.addEventListener("click", retryCurrentStage);
 
   updateHud();
   requestAnimationFrame(loop);
