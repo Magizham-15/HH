@@ -62,24 +62,28 @@
     {
       name: "Level 1 — Calm Starter Docks",
       splitLanes: false,
+      enforceLaneAlignment: false,
       fogSpeed: 0,
       targetYs: OPENING_TARGET_YS,
     },
     {
       name: "Level 2 — Split-Lane Dual-Target",
       splitLanes: true,
+      enforceLaneAlignment: true,
       fogSpeed: 26,
       targetYs: [115, 235, 345, 455],
     },
     {
       name: "Level 3 — High-Wind Surge",
       splitLanes: true,
+      enforceLaneAlignment: true,
       fogSpeed: 30,
       targetYs: [110, 225, 340, 455],
     },
     {
       name: "Level 4 — Abyssal Fog Front",
       splitLanes: true,
+      enforceLaneAlignment: true,
       fogSpeed: 35,
       targetYs: [105, 220, 340, 460],
     },
@@ -389,7 +393,9 @@
         ? "selected"
         : "idle";
 
-    // Target elevation lock (sprite bounds contact + exact state checks, no double credit)
+    // Target elevation lock (sprite bounds contact + exact state checks + Level 2+ lane constraint)
+    const cfg = LEVEL_CONFIGS[state.shaftIndex] || LEVEL_CONFIGS[0];
+    const splitX = (SHAFT_LEFT + SHAFT_RIGHT) / 2;
     let nearTarget = null;
     const contactHalfSpan = rig.h / 2 + 9; // rig half-height + target radius
     for (const t of state.targets) {
@@ -397,7 +403,11 @@
         t.state = "completed";
         continue;
       }
-      const inBand = Math.abs(rig.y - t.y) <= contactHalfSpan;
+      const laneOk =
+        !cfg.enforceLaneAlignment ||
+        (t.lane === "left" && rig.x < splitX) ||
+        (t.lane === "right" && rig.x > splitX);
+      const inBand = Math.abs(rig.y - t.y) <= contactHalfSpan && laneOk;
       const hovered = pointer.inside && Math.hypot(pointer.x - t.x, pointer.y - t.y) <= t.r + 9;
       t.state = inBand || hovered ? "selected" : "idle";
       if (inBand && !nearTarget) {
