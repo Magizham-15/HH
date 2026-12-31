@@ -268,12 +268,15 @@
   }
 
   function endGame(won, message) {
+    if (state.mode !== "playing") return;
     state.mode = won ? "won" : "lost";
     statusText.textContent = message;
     const h2 = startOverlay.querySelector("h2");
     const lead = startOverlay.querySelector(".lead");
     h2.textContent = won ? "SURVEY COMPLETE" : "SURVEY FAILED";
     lead.textContent = message;
+    nextBtn.classList.add("hidden");
+    startBtn.classList.remove("hidden");
     startBtn.textContent = "RESTART SURVEY";
     startOverlay.classList.remove("hidden");
   }
@@ -495,8 +498,9 @@
       return;
     }
 
-    // Shaft completion
-    if (state.targets.every((t) => t.locked)) {
+    // Final victory check: require every mandatory condition
+    const allTargetsCompleted = state.targets.every((t) => t.locked && t.state === "completed");
+    if (allTargetsCompleted && !state.fog.obscured && !rig.snapped) {
       if (state.shaftIndex === 0) {
         state.mode = "tutorial_won";
         const h2 = startOverlay.querySelector("h2");
