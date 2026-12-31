@@ -346,22 +346,23 @@
         ? "selected"
         : "idle";
 
-    // Target elevation lock
+    // Target elevation lock (sprite bounds contact + exact state checks, no double credit)
     let nearTarget = null;
+    const contactHalfSpan = rig.h / 2 + 9; // rig half-height + target radius
     for (const t of state.targets) {
-      if (t.locked) {
+      if (t.locked || t.state === "completed") {
         t.state = "completed";
         continue;
       }
-      const inBand = Math.abs(rig.y - t.y) < 24;
-      const hovered = pointer.inside && Math.hypot(pointer.x - t.x, pointer.y - t.y) <= 18;
+      const inBand = Math.abs(rig.y - t.y) <= contactHalfSpan;
+      const hovered = pointer.inside && Math.hypot(pointer.x - t.x, pointer.y - t.y) <= t.r + 9;
       t.state = inBand || hovered ? "selected" : "idle";
       if (inBand && !nearTarget) {
         nearTarget = t;
       }
     }
 
-    if (nearTarget && rig.boilTemp > 0.72) {
+    if (nearTarget && !nearTarget.locked && nearTarget.state !== "completed" && !rig.snapped && rig.boilTemp > 0.72) {
       rig.lockProgress = Math.min(1, rig.lockProgress + dt * 0.95);
       if (rig.lockProgress >= 1) {
         nearTarget.locked = true;
