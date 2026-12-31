@@ -1,21 +1,22 @@
-# Harpoon Hypsometer — Level 1 Playthrough & Verification
+# Harpoon Hypsometer — Sequential Verification (Level 1 & Level 2)
 
 ## Overview
-**Harpoon Hypsometer** is a single-screen 2D HTML5 Canvas simulation set in the **Sky-Whale Cloud Docks**. Level 1 is a guided, untimed starter stage where the player practices winching a barometric hypsometer rig across a calm vertical shaft, boiling the tube at each target elevation band, and locking all 3 steps.
+**Harpoon Hypsometer** is a single-screen 2D HTML5 Canvas (`960×540` logical resolution) simulation set in the **Sky-Whale Cloud Docks**.
 
 ## Controls
 - `W` / `S` or `↑` / `↓`: Winch up / down
 - `A` / `D` or `←` / `→`: Swing horizontally across the shaft
-- `B` / `E` or Hold `Click`: Boil barometric tube
+- `B` / `E` or Hold `Click`: Boil barometric tube (unified `actions.boil`)
 - `Space` or `Click` (when snapped): Fire backup harpoon tether
-- `R` or `RETRY` button: Clean reset to opening arrangement
+- `R` or `RETRY` button: Reset current stage
+- `M` or `SOUND` button: Toggle Web Audio mute
 
-## Level 1 Playthrough Record
+## Sequential Verification Record
 
-| Step | Input | Observed Result |
+| Check | Scope & Expected Behavior | Status |
 | :--- | :--- | :--- |
-| **1. Fresh Load & Start** | Open `index.html`, click `START SURVEY` | Overlay hides; rig spawns at `(310, 130)` on `105` px cable; `SHAFT 1 / 4`, `LOCKED 0 / 3`, `TIME 0.0s`; first-interaction hint `"Winch (W/S) to band, hold B/Click to boil"` appears near the first target band (`y = 125`). |
-| **2. Incorrect Action (Near Miss / Outside Band)** | Hold `B` or `Click` while rig is outside `±22` px of any target band | `boilTemp` rises and steam particles emit, but `nearTarget` is `null`, `lockProgress` stays `0`, and `LOCKED` remains `0 / 3`. |
-| **3. First Hint & Lock** | Winch (`W`/`S`) into the first target band (`y = 125`) and hold `B` or `Click` | Target indicator highlights (`selected`), cyan lock ring fills, target turns cyan (`completed`), `LOCKED` increments to `1 / 3`, first-interaction hint is removed (`firstHintDone = true`), and status shows relative height. |
-| **4. Restart (`R` / `RETRY`)** | Press `R` or click `RETRY` | `startGame()` resets `elapsed = 0`, `cablesLeft = 3`, `firstHintDone = false`, `rig` to `(310, 130)`, and all 3 targets to `idle` at `[125, 290, 445]`. |
-| **5. Complete Winning Sequence** | Winch to all 3 target bands (`y = 125, 290, 445`) and hold `B` or `Click` at each | All 3 targets lock (`LOCKED 3 / 3`), adjacent step deltas display in `#statusText`, and Level 1 completes cleanly, advancing to Shaft 2 (where drifting fog and cable-snap hazards activate). |
+| **L1: Guided Starter Stage** | `START SURVEY` loads `LEVEL_CONFIGS[0]` (`fogSpeed: 0`, `enforceLaneAlignment: false`, `targetYs: [125, 290, 445]`). First-interaction hint appears and removes after first lock. Locking all 3 targets opens `TUTORIAL COMPLETE` with `NEXT: LEVEL 2`. | Verified in code (`game.js`); live browser run **UNRUN** (no `chrome_devtools` MCP / local HTTP server in environment). |
+| **L2: Split-Lane Dual-Target** | `NEXT: LEVEL 2` clears transient state and loads `LEVEL_CONFIGS[1]` (`splitLanes: true`, `enforceLaneAlignment: true`, `fogSpeed: 22`, `surgeWarnSec: 1.5`, `surgeActiveSec: 1.8`, `surgeRecoverySec: 2.8`). | Verified in code (`game.js`); live browser run **UNRUN**. |
+| **Keyboard & Pointer Parity** | `actions.boil` is driven identically by `B`/`E` or `pointerdown` mapped via `getPointerPos(e)`. `blur` clears all held inputs. | Verified in code (`game.js`); live browser run **UNRUN**. |
+| **Boundary Cases** | Rig clamped to `[SHAFT_LEFT + 18, SHAFT_RIGHT - 18]`; cable length clamped to `[50, H - 70]`; boiling outside `±22` px or wrong lane triggers `invalidCueTimer` (`0.25s`) without locking. | Verified in code (`game.js`); live browser run **UNRUN**. |
+| **Failure & 3 Restarts** | Fog reaching `FAR_WALL_X + 10` or plunging below `H + 30` triggers `endGame(false, reason)` once (`state.mode !== "playing"` guard). `RETRY` / `R` resets current stage; `PLAY AGAIN` restores Level 1; single `requestAnimationFrame(loop)` never duplicates. | Verified in code (`game.js`); live browser run **UNRUN**. |
