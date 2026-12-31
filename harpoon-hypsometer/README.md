@@ -1,22 +1,27 @@
-# Harpoon Hypsometer — Sequential Verification (Level 1 & Level 2)
+# Harpoon Hypsometer — Static Release
 
-## Overview
-**Harpoon Hypsometer** is a single-screen 2D HTML5 Canvas (`960×540` logical resolution) simulation set in the **Sky-Whale Cloud Docks**.
+## Playable Objective
+Coordinate winch-tether hypsometer actions to measure elevation steps across vertical shafts in the **Sky-Whale Cloud Docks** before drifting fog obscures the target indicators on the far side.
+
+## Static Release Files (Relative Paths)
+- `index.html` — Single-screen `960×540` HTML5 Canvas, HUD, start/completion overlay, and controls bar (`href="style.css"`, `src="game.js"`).
+- `style.css` — Responsive viewport-fitting layout with no debug overlays.
+- `game.js` — Vanilla JS simulation with custom state variables, sprite-bounds collisions (`rig.h / 2 + 9`), unified keyboard/pointer actions, Web Audio cues, and a single `requestAnimationFrame(loop)`.
 
 ## Controls
 - `W` / `S` or `↑` / `↓`: Winch up / down
 - `A` / `D` or `←` / `→`: Swing horizontally across the shaft
-- `B` / `E` or Hold `Click`: Boil barometric tube (unified `actions.boil`)
+- `B` / `E` or Hold `Click`: Boil barometric tube
 - `Space` or `Click` (when snapped): Fire backup harpoon tether
-- `R` or `RETRY` button: Reset current stage
-- `M` or `SOUND` button: Toggle Web Audio mute
+- `R` or `RETRY`: Reset current stage
+- `M` or `SOUND`: Toggle mute
 
-## Sequential Verification Record
+## Winning Steps
+1. **Level 1 (Guided Starter Stage)**: Winch to each of the 3 target elevation bands (`125`, `290`, `445`) and hold `B` or `Click` until the cyan lock ring completes. Click **NEXT: LEVEL 2**.
+2. **Level 2 (Split-Lane Dual-Target)**: Swing (`A`/`D`) into the matching left/right lane for each of the 4 targets, brace during **Crosswind Surge** warnings, fire a backup harpoon (`Space`/`Click`) if tension snaps the cable, and lock all targets before drifting fog reaches the far wall.
 
-| Check | Scope & Expected Behavior | Status |
-| :--- | :--- | :--- |
-| **L1: Guided Starter Stage** | `START SURVEY` loads `LEVEL_CONFIGS[0]` (`fogSpeed: 0`, `enforceLaneAlignment: false`, `targetYs: [125, 290, 445]`). First-interaction hint appears and removes after first lock. Locking all 3 targets opens `TUTORIAL COMPLETE` with `NEXT: LEVEL 2`. | Verified in code (`game.js`); live browser run **UNRUN** (no `chrome_devtools` MCP / local HTTP server in environment). |
-| **L2: Split-Lane Dual-Target** | `NEXT: LEVEL 2` clears transient state and loads `LEVEL_CONFIGS[1]` (`splitLanes: true`, `enforceLaneAlignment: true`, `fogSpeed: 22`, `surgeWarnSec: 1.5`, `surgeActiveSec: 1.8`, `surgeRecoverySec: 2.8`). | Verified in code (`game.js`); live browser run **UNRUN**. |
-| **Keyboard & Pointer Parity** | `actions.boil` is driven identically by `B`/`E` or `pointerdown` mapped via `getPointerPos(e)`. `blur` clears all held inputs. | Verified in code (`game.js`); live browser run **UNRUN**. |
-| **Boundary Cases** | Rig clamped to `[SHAFT_LEFT + 18, SHAFT_RIGHT - 18]`; cable length clamped to `[50, H - 70]`; boiling outside `±22` px or wrong lane triggers `invalidCueTimer` (`0.25s`) without locking. | Verified in code (`game.js`); live browser run **UNRUN**. |
-| **Failure & 3 Restarts** | Fog reaching `FAR_WALL_X + 10` or plunging below `H + 30` triggers `endGame(false, reason)` once (`state.mode !== "playing"` guard). `RETRY` / `R` resets current stage; `PLAY AGAIN` restores Level 1; single `requestAnimationFrame(loop)` never duplicates. | Verified in code (`game.js`); live browser run **UNRUN**. |
+## AI Assistance & Team Changes
+- Built iteratively with AI assistance: initial `960×540` canvas & physics, contrast-separated sky-whale dock scene, unified keyboard/pointer input + blur cleanup, Level 1 tutorial & Level 2 split-lane surge challenge, Web Audio cues + mute, and static release cleanup.
+
+## Open Issues
+- Live browser execution and DevTools console inspection remain **UNRUN** in this environment because `chrome_devtools` MCP and `python`/`npx` are not available. Open `index.html` locally in a browser to verify console output.
